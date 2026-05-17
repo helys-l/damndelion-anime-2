@@ -1,4 +1,3 @@
-import "./loading.css";
 
 function LoadingHamster() {
   return (

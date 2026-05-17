@@ -1,68 +1,71 @@
-import { useState, useEffect } from "react";
 import Header from "./components/Header";
 import Content from "./components/Content";
 import Footer from "./components/Footer";
-import Cursor from "./components/Cursor";
 
 export default function App() {
-  const defaultBg =
-    "https://i.pinimg.com/originals/f5/f2/74/f5f27448c036af645c27467c789ad759.gif";
-
-  const [bg, setBg] = useState(localStorage.getItem("bg") || "");
-
-  // 🔥 SYSTEM DETECTION
-  const getSystemTheme = () =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem("theme") || "system";
-  });
-
-  // 🔥 RESOLVE FINAL THEME
-  const resolvedTheme =
-    theme === "system" ? getSystemTheme() : theme;
-
-  // 🔥 APPLY DARK CLASS (IMPORTANT FIX)
-  useEffect(() => {
-    const root = document.documentElement;
-
-    if (resolvedTheme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-
-    localStorage.setItem("theme", theme);
-  }, [theme, resolvedTheme]);
-
-  useEffect(() => {
-    localStorage.setItem("bg", bg);
-  }, [bg]);
-
   return (
-    <div className="relative flex flex-col min-h-screen overflow-hidden">
-
+    <div
+      className="
+        relative
+        min-h-screen
+        overflow-x-hidden
+        bg-[#09090b]
+        text-zinc-100
+      "
+    >
       {/* BACKGROUND */}
-      <div className="absolute inset-0 -z-10">
-        <img
-          src={bg || defaultBg}
-          className="w-full h-full object-cover"
+      <div
+        className="
+          pointer-events-none
+          absolute
+          inset-0
+          -z-10
+          overflow-hidden
+        "
+      >
+        {/* BASE */}
+        <div
+          className="
+            absolute
+            inset-0
+            bg-[radial-gradient(circle_at_top,rgba(35,35,45,0.45),transparent_55%)]
+          "
         />
-        <div className="absolute inset-0 bg-black/60" />
+
+        {/* GRID */}
+        <div
+          className="
+            absolute
+            inset-0
+            opacity-[0.03]
+            bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)]
+            bg-size-[22px_22px]
+          "
+        />
+
+        {/* VIGNETTE */}
+        <div
+          className="
+            absolute
+            inset-0
+            bg-linear-to-b
+            from-black/10
+            via-transparent
+            to-black/60
+          "
+        />
       </div>
-      <Cursor />
 
-      <Header
-        theme={theme}
-        setTheme={setTheme}
-        bg={bg}
-        setBg={setBg}
-      />
+      {/* LAYOUT */}
+      <div className="relative z-10 flex min-h-screen flex-col">
+        <Header />
 
-      <Content />
-      <Footer />
+        <main className="flex-1">
+          <Content />
+        </main>
+
+        <Footer />
+      </div>
     </div>
   );
 }

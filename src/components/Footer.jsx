@@ -6,7 +6,7 @@ function Footer() {
 
       {/* BOTTOM */}
       <div className="border-t border-white/10 text-center py-3 text-xs text-white/50">
-        © 2026 Damndelion. Portfolio project only.
+        © 2026 Damndelion.
       </div>
 
     </footer>

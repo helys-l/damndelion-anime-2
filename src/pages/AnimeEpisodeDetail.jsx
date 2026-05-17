@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { theme } from "../theme/theme";
 import Loading from "../components/Loading";
 
+// API
+import {
+  getEpisodeDetail,
+  getServerStream,
+} from "../services/api";
 
 function AnimeEpisodeDetail() {
   const { episodeId } = useParams();
@@ -13,22 +17,20 @@ function AnimeEpisodeDetail() {
 
   const [activeQuality, setActiveQuality] = useState(0);
   const [activeServer, setActiveServer] = useState(null);
-  const [streamUrl, setStreamUrl] = useState("");
+  const [streamUrl, setStreamUrl] = useState(null);
+
+  // 🔥 NEW STATE (UI ONLY)
+  const [isSwitching, setIsSwitching] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-
-        const res = await fetch(
-          `https://www.sankavollerei.com/anime/episode/${episodeId}`
-        );
-
-        const json = await res.json();
-        const result = json.data;
+        const res = await getEpisodeDetail(episodeId);
+        const result = res?.data;
 
         setData(result);
-        setStreamUrl(result.defaultStreamingUrl);
+        setStreamUrl(result?.defaultStreamingUrl || "");
       } catch (err) {
         console.error(err);
       } finally {
@@ -39,45 +41,169 @@ function AnimeEpisodeDetail() {
     fetchData();
   }, [episodeId]);
 
-  if (loading) return <div className="w-full min-h-screen flex justify-center items-center"><Loading></Loading></div>;
-  if (!data) return <p className={theme.text}>Not Found</p>;
+  const handleChangeServer = async (server) => {
+    try {
+      setActiveServer(server);
 
-  const quality = data.server.qualities[activeQuality];
+      // 🔥 start loading UI only
+      setIsSwitching(true);
 
-  const isActive = (active, current) =>
-    active === current ? theme.Button : `${theme.card} ${theme.text}`;
+      const res = await getServerStream(server.serverId);
+
+      const embedUrl = res?.data?.url;
+      if (embedUrl) setStreamUrl(embedUrl);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setTimeout(() => {
+        setIsSwitching(false);
+      }, 500);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#09090b]">
+        <Loading />
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#09090b] text-zinc-400">
+        Episode not found
+      </div>
+    );
+  }
+
+  const quality = data?.server?.qualities?.[activeQuality];
 
   return (
-    <div className={`w-full min-h-screen flex flex-col gap-6 ${theme.text}`}>
+    <main className="mx-auto flex w-full max-w-350 flex-col gap-4 px-3 py-4 text-zinc-100 md:px-4">
 
       {/* HEADER */}
-      <div className="flex flex-col gap-2">
-        <h1 className="text-xl md:text-2xl font-bold">
+      <header className="border border-zinc-800 bg-[#111114] p-4 shadow-[4px_4px_0px_#000]">
+        <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">
+          Now Watching
+        </p>
+
+        <h1 className="mt-2 text-xl font-black md:text-3xl">
           {data.title}
         </h1>
-        <p className="text-xs opacity-70">{data.releaseTime}</p>
-      </div>
+      </header>
 
-      {/* PLAYER */}
-      <div className={`w-full aspect-video rounded-lg overflow-hidden ${theme.card}`}>
-        <iframe
-          src={streamUrl}
-          className="w-full h-full"
-          allowFullScreen
-        />
-      </div>
+      {/* PLAYER + CONTROL */}
+      <section className="grid gap-4 lg:grid-cols-[320px_1fr]">
 
-      {/* NAV */}
-      <div className="flex justify-between items-center gap-3">
+        {/* LEFT CONTROL */}
+        <div className="border border-zinc-800 bg-[#111114] p-4 shadow-[4px_4px_0px_#000]">
+
+          {/* QUALITY */}
+          <div>
+            <h2 className="mb-3 text-xs font-black uppercase tracking-[0.25em] text-zinc-500">
+              Select Quality
+            </h2>
+
+            <div className="flex flex-wrap gap-2">
+              {data.server.qualities.map((q, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    setActiveQuality(i);
+                    setActiveServer(null);
+                  }}
+                  className={`
+                    group relative overflow-hidden border px-4 py-2 text-xs font-black uppercase tracking-[0.15em] transition-all
+                    ${
+                      activeQuality === i
+                        ? "border-zinc-200 bg-zinc-100 text-black"
+                        : "border-zinc-800 bg-[#18181b] text-zinc-300 hover:border-zinc-600 hover:bg-[#202024]"
+                    }
+                  `}
+                >
+                  {q.title}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* SERVER */}
+          {quality?.serverList?.length > 0 && (
+            <div className="mt-4">
+              <h2 className="mb-3 text-xs font-black uppercase tracking-[0.25em] text-zinc-500">
+                Streaming Server
+              </h2>
+
+              <div className="flex flex-wrap gap-2">
+                {quality.serverList.map((server) => (
+                  <button
+                    key={server.serverId}
+                    onClick={() => handleChangeServer(server)}
+                    className={`
+                      group relative overflow-hidden border px-4 py-2 text-xs font-black uppercase tracking-[0.15em] transition-all
+                      ${
+                        activeServer?.serverId === server.serverId
+                          ? "border-zinc-200 bg-zinc-100 text-black"
+                          : "border-zinc-800 bg-[#18181b] text-zinc-300 hover:border-zinc-600 hover:bg-[#202024]"
+                      }
+                    `}
+                  >
+                    {server.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT PLAYER */}
+        <section className="border border-zinc-800 bg-[#111114] p-2 shadow-[4px_4px_0px_#000] relative overflow-hidden">
+
+          <div className="aspect-video w-full overflow-hidden border border-zinc-800 bg-black relative">
+
+{streamUrl ? (
+  <iframe
+    src={streamUrl}
+    title={data.title}
+    className={`h-full w-full transition-all duration-300 ${
+      isSwitching ? "opacity-0 scale-[0.99]" : "opacity-100 scale-100"
+    }`}
+    allowFullScreen
+  />
+) : (
+  <div className="flex h-full w-full items-center justify-center text-xs text-zinc-500">
+    No stream available
+  </div>
+)}
+
+            {/* 🔥 LOADING OVERLAY */}
+            {isSwitching && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+                <div className="flex flex-col items-center gap-2">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-500 border-t-white" />
+                  <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-300">
+                    Switching Server...
+                  </p>
+                </div>
+              </div>
+            )}
+
+          </div>
+        </section>
+      </section>
+
+      {/* NAVIGATION */}
+      <section className="grid grid-cols-2 gap-3">
 
         {data.hasPrevEpisode ? (
           <button
             onClick={() =>
               navigate(`/episode/${data.prevEpisode.episodeId}`)
             }
-         className={`menu-btn ${theme.Button} px-4 py-2 font-extrabold`}
+            className="border border-zinc-800 bg-[#18181b] px-4 py-3 text-sm font-black uppercase tracking-[0.15em] hover:bg-[#202024]"
           >
-            Prev
+            ← Prev Episode
           </button>
         ) : <div />}
 
@@ -86,112 +212,57 @@ function AnimeEpisodeDetail() {
             onClick={() =>
               navigate(`/episode/${data.nextEpisode.episodeId}`)
             }
-            className={`menu-btn ${theme.Button} px-4 py-2 font-extrabold`}
+            className="border border-zinc-800 bg-[#18181b] px-4 py-3 text-sm font-black uppercase tracking-[0.15em] hover:bg-[#202024]"
           >
-            Next
+            Next Episode →
           </button>
         )}
-      </div>
+      </section>
 
-      {/* QUALITY + SERVER */}
-      <div className={`flex flex-col gap-2 font-bold p-4 rounded-lg ${theme.card}`}>
+      {/* INFO */}
+      <section className="grid gap-4 lg:grid-cols-[320px_1fr]">
 
-        <h2 className={`font-bold text-sm ${theme.text}`}>
-          Quality
-        </h2>
+        <article className="border border-zinc-800 bg-[#111114] p-4">
+          <h3 className="mb-4 text-xs font-black uppercase tracking-[0.25em] text-zinc-500">
+            Episode Info
+          </h3>
 
-        <div className="flex flex-wrap gap-2">
-          {data.server.qualities.map((q, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                setActiveQuality(i);
-                setActiveServer(null);
-              }}
-              className={`menu-btn px-3 py-1 text-sm border transition ${isActive(
-                i,
-                activeQuality
-              )}`}
-            >
-              {q.title}
-            </button>
-          ))}
-        </div>
+          <div className="space-y-3">
+            <div>Type: {data.info.type}</div>
+            <div>Duration: {data.info.duration}</div>
+            <div>Credit: {data.info.credit}</div>
+          </div>
+        </article>
 
-        {quality?.serverList?.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-2">
+        <article className="border border-zinc-800 bg-[#111114] p-4">
+          <h3 className="mb-4 text-xs font-black uppercase tracking-[0.25em] text-zinc-500">
+            Episode List
+          </h3>
 
-            {quality.serverList.map((s) => (
+          <div className="grid max-h-90 grid-cols-3 gap-2 overflow-y-auto">
+
+            {data.info.episodeList.map((ep) => (
               <button
-                key={s.serverId}
-                onClick={async () => {
-                  setActiveServer(s);
-
-                  try {
-                    const res = await fetch(
-                      `https://www.sankavollerei.com/anime/server/${s.serverId}`
-                    );
-
-                    const json = await res.json();
-                    const embedUrl = json?.data?.url;
-
-                    if (embedUrl) setStreamUrl(embedUrl);
-                  } catch (err) {
-                    console.error(err);
+                key={ep.episodeId}
+                onClick={() => navigate(`/episode/${ep.episodeId}`)}
+                className={`
+                  border px-3 py-3 text-xs font-black uppercase
+                  ${
+                    ep.episodeId === episodeId
+                      ? "bg-white text-black"
+                      : "bg-[#18181b] text-zinc-300 hover:bg-[#202024]"
                   }
-                }}
-                className={`menu-btn px-3 py-1 text-xs border transition ${isActive(
-                  activeServer?.serverId,
-                  s.serverId
-                )}`}
+                `}
               >
-                {s.title}
+                EP {ep.eps}
               </button>
             ))}
 
           </div>
-        )}
-      </div>
+        </article>
+      </section>
 
-      {/* INFO */}
-      <div className={`grid md:grid-cols-2 gap-4 p-4 rounded-lg ${theme.card}`}>
-
-        <div>
-          <h3 className={`font-bold mb-2 ${theme.text}`}>Info</h3>
-
-          <p className="text-sm opacity-80">Type: {data.info.type}</p>
-          <p className="text-sm opacity-80">Duration: {data.info.duration}</p>
-          <p className="text-sm opacity-80">Credit: {data.info.credit}</p>
-        </div>
-
-      </div>
-
-      {/* EPISODE LIST */}
-      <div className={`p-4 rounded-lg ${theme.card}`}>
-
-        <h3 className={`font-bold mb-3 ${theme.text}`}>
-          Episode List
-        </h3>
-
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-2 max-h-64 overflow-y-auto">
-
-          {data.info.episodeList.map((ep) => (
-            <button
-              key={ep.episodeId}
-              onClick={() =>
-                navigate(`/episode/${ep.episodeId}`)
-              }
-              className={`menu-btn ${theme.Button} text-xs font-extrabold px-2 py-2`}
-            >
-              EP {ep.eps}
-            </button>
-          ))}
-
-        </div>
-
-      </div>
-
-    </div>
+    </main>
   );
 }
 

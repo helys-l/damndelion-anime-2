@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getHome } from "../services/api";
-import { theme } from "../theme/theme";
-import Loading from "../components/Loading";
+
+import HomeSidebar from "../components/home/HomeSidebar";
+import HomeHero from "../components/home/HomeHero";
 
 function Home() {
   const navigate = useNavigate();
@@ -12,23 +13,37 @@ function Home() {
   const [fade, setFade] = useState(true);
   const [loading, setLoading] = useState(true);
 
-  // 🔥 FETCH DATA
   useEffect(() => {
-    setLoading(true);
+    const fetchData = async () => {
+      try {
+        setLoading(true);
 
-    getHome().then((res) => {
-      const list = res?.data?.ongoing?.animeList || [];
-      setOngoing(list);
+        const res = await getHome();
 
-      if (list.length > 0) {
-        setCurrent(list[Math.floor(Math.random() * list.length)]);
+        const list =
+          res?.data?.ongoing?.animeList || [];
+
+        setOngoing(list);
+
+        if (list.length > 0) {
+          setCurrent(
+            list[
+              Math.floor(
+                Math.random() * list.length
+              )
+            ]
+          );
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
       }
+    };
 
-      setLoading(false);
-    });
+    fetchData();
   }, []);
 
-  // 🔥 AUTO CHANGE RECOMMENDATION
   useEffect(() => {
     if (ongoing.length === 0) return;
 
@@ -37,119 +52,166 @@ function Home() {
 
       setTimeout(() => {
         const random =
-          ongoing[Math.floor(Math.random() * ongoing.length)];
+          ongoing[
+            Math.floor(
+              Math.random() * ongoing.length
+            )
+          ];
+
         setCurrent(random);
         setFade(true);
-      }, 300);
+      }, 250);
     }, 10000);
 
     return () => clearInterval(interval);
   }, [ongoing]);
 
+  const menus = [
+    {
+      name: "ONGOING",
+      path: "/ongoing",
+    },
+    {
+      name: "COMPLETED",
+      path: "/completed",
+    },
+    {
+      name: "SCHEDULE",
+      path: "/schedule",
+    },
+    {
+      name: "ANIME LIST",
+      path: "/list",
+    },
+    {
+      name: "GENRE",
+      path: "/genre",
+    },
+  ];
+
   return (
-    <div className="w-full h-full flex justify-center items-center perspective">
-      <div className="w-full md:w-1/2 h-9/10 flex flex-col gap-4 card-3d">
+    <div className="min-h-[80vh] overflow-x-hidden bg-[#09090b] text-zinc-100">
+      {/* GRID BG */}
+      <div
+        className="
+          pointer-events-none
+          fixed
+          inset-0
+          opacity-[0.03]
+          bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)]
+          bg-position-[22px_22px]
+        "
+      />
 
-        {/* 🔥 RECOMMENDATION */}
-        <div
-          onClick={() => current && navigate(`/anime/${current.animeId}`)}
-          className={`
-            menu-btn h-7/11 flex justify-center items-center gap-4 px-2 md:px-4 py-2 font-bold
-            transition-all duration-300
-            ${theme.card}
-            ${theme.text}
-          `}
-        >
-          {loading ? (
-            <div className="w-full h-full flex justify-center items-center">
-              <Loading />
-            </div>
-          ) : (
-            current && (
-              <div
-                className={`
-                  w-full h-full flex justify-center items-center gap-4
-                  transition-all duration-300
-                  ${fade ? "opacity-100" : "opacity-0"}
-                `}
-              >
-                {/* POSTER */}
-                <div className="w-1/3 aspect-2/3 bg-white dark:bg-white/10">
-                  <img
-                    src={current.poster}
-                    alt={current.title}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+      <div
+        className="
+          relative
+          mx-auto
+          max-w-360
+          px-3
+          py-3
+          lg:grid
+          lg:grid-cols-[240px_1fr]
+          lg:gap-4
+          lg:px-4
+        "
+      >
+        <HomeSidebar
+          menus={menus}
+          navigate={navigate}
+        />
 
-                {/* INFO */}
-                <div className="w-2/3">
-                  <h3 className="text-sm md:text-2xl font-extrabold">
-                    RECOMMENDATION ANIME
-                  </h3>
+        <main className="space-y-4 overflow-hidden">
+          {/* TOPBAR */}
+          <section
+            className="
+              border
+              border-zinc-800
+              bg-[#111114]
+              px-4
+              py-4
+              shadow-[4px_4px_0px_#000]
+            "
+          >
+            <div
+              className="
+                flex
+                flex-col
+                gap-4
+                md:flex-row
+                md:items-center
+                md:justify-between
+              "
+            >
+              <div>
+                <p
+                  className="
+                    text-[10px]
+                    uppercase
+                    tracking-[0.3em]
+                    text-zinc-500
+                  "
+                >
+                  Featured Stream
+                </p>
 
-                  <p className="pt-5 text-xs md:text-sm">
-                    title: {current.title}
-                  </p>
-
-                  <p className="text-xs md:text-sm">
-                    episode: {current.episodes}
-                  </p>
-
-                  <p className="text-xs md:text-sm">
-                    release: {current.releaseDay}
-                  </p>
-                </div>
-
-                <div className="w-1/10"></div>
+                <h2
+                  className="
+                    mt-2
+                    text-xl
+                    font-black
+                    tracking-wider
+                    text-white
+                    md:text-3xl
+                  "
+                >
+                  Anime Recommendation
+                </h2>
               </div>
-            )
-          )}
-        </div>
 
-        {/* MENU */}
-        <div className="h-2/11 flex gap-4">
-          <div className="w-1/15"></div>
+              <div
+                className="
+                  flex
+                  items-center
+                  gap-2
+                  border
+                  border-zinc-800
+                  bg-[#18181b]
+                  px-3
+                  py-2
+                "
+              >
+                <span
+                  className="
+                    h-2
+                    w-2
+                    animate-pulse
+                    bg-zinc-300
+                  "
+                />
 
-          <button
-            onClick={() => navigate("/completed")}
-            className={`menu-btn h-full w-1/3 text-sm md:text-2xl font-extrabold flex items-start justify-start p-3 ${theme.card} ${theme.text}`}
-          >
-            Completed
-          </button>
+                <span
+                  className="
+                    text-[10px]
+                    font-semibold
+                    uppercase
+                    tracking-[0.2em]
+                    text-zinc-400
+                  "
+                >
+                  Active Server
+                </span>
+              </div>
+            </div>
+          </section>
 
-          <button
-            onClick={() => navigate("/ongoing")}
-            className={`menu-btn h-full w-1/3 text-sm md:text-2xl font-extrabold flex items-start justify-start p-3 ${theme.card} ${theme.text}`}
-          >
-            Ongoing
-          </button>
-
-          <button
-            onClick={() => navigate("/schedule")}
-            className={`menu-btn h-full w-1/3 text-sm md:text-2xl font-extrabold flex items-start justify-start p-3 ${theme.card} ${theme.text}`}
-          >
-            Schedule
-          </button>
-        </div>
-
-        {/* BOTTOM */}
-        <div className="h-2/11 flex gap-1">
-          <button
-            onClick={() => navigate("/list")}
-            className={`menu-btn h-full w-1/2 text-sm md:text-2xl font-extrabold flex items-start justify-start p-3 ${theme.Button}`}
-          >
-            Anime list
-          </button>
-
-          <button
-            onClick={() => navigate("/genre")}
-            className={`menu-btn h-full w-1/2 text-sm md:text-2xl font-extrabold flex items-start justify-start p-3 ${theme.Button}`}
-          >
-            Genre
-          </button>
-        </div>
-
+          <HomeHero
+            current={current}
+            loading={loading}
+            fade={fade}
+            navigate={navigate}
+          />
+        </main>
       </div>
     </div>
   );

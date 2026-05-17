@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { theme } from "../theme/theme";
+import { getAnimeDetail } from "../services/api";
 import Loading from "../components/Loading";
 
 function AnimeDetail() {
@@ -14,13 +14,8 @@ function AnimeDetail() {
     const fetchData = async () => {
       try {
         setLoading(true);
-
-        const res = await fetch(
-          `https://www.sankavollerei.com/anime/anime/${id}`
-        );
-        const json = await res.json();
-
-        setData(json.data);
+        const res = await getAnimeDetail(id);
+        setData(res?.data || null);
       } catch (err) {
         console.error(err);
       } finally {
@@ -31,88 +26,194 @@ function AnimeDetail() {
     fetchData();
   }, [id]);
 
-  if (loading) return <div className="w-full min-h-screen flex justify-center items-center"><Loading></Loading></div>;
-  if (!data) return <p className={theme.text}>No Data</p>;
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loading />
+      </div>
+    );
+  }
 
-  return (
-    <div className="w-full h-full flex flex-col gap-6">
-
-      {/* TITLE */}
-      <h1 className={`text-2xl font-bold ${theme.text}`}>
-        {data.title}
-      </h1>
-
-      {/* TOP */}
-      <div className="flex flex-col md:flex-row gap-6">
-
-        {/* POSTER */}
-        <div className={`h-9/10 aspect-2/3 ${theme.card}`}>
-          <img
-            src={data.poster}
-            className="w-full h-full object-cover"
-          />
-        </div>
-
-        {/* DETAIL */}
-        <div className={`flex-1 p-4 flex flex-col gap-2 ${theme.card} ${theme.text}`}>
-
-          <p><span className="font-bold">Japanese:</span> {data.japanese}</p>
-          <p><span className="font-bold">Score:</span> {data.score}</p>
-          <p><span className="font-bold">Producer:</span> {data.producers || "-"}</p>
-          <p><span className="font-bold">Type:</span> {data.type}</p>
-          <p><span className="font-bold">Status:</span> {data.status}</p>
-          <p><span className="font-bold">Episodes:</span> {data.episodes}</p>
-          <p><span className="font-bold">Duration:</span> {data.duration}</p>
-          <p><span className="font-bold">Aired:</span> {data.aired}</p>
-          <p><span className="font-bold">Studios:</span> {data.studios}</p>
-
-          {/* GENRE */}
-          <div className="flex gap-2 flex-wrap pt-2">
-            {data.genreList.map((g) => (
-              <div
-                key={g.genreId}
-                onClick={() => navigate(`/genre/${g.genreId}`)}
-                className={`${theme.Button} text-sm font-extrabold px-3 menu-btn py-1`}
-              >
-                {g.title}
-              </div>
-            ))}
-          </div>
-
+  if (!data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="border border-zinc-800 bg-[#111114] px-6 py-5 text-center shadow-[4px_4px_0px_#000]">
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-zinc-400">
+            No Data Found
+          </p>
         </div>
       </div>
+    );
+  }
 
-      {/* EPISODES */}
-      <div className="flex flex-col gap-3">
+  return (
+    <main className="mx-auto flex w-full max-w-360 flex-col gap-5 px-3 py-4 md:px-5">
 
-        <h2 className={`text-xl font-bold ${theme.text}`}>
-          EPISODES
-        </h2>
+      {/* TITLE */}
+      <header className="border border-zinc-800 bg-[#111114] p-4 shadow-[4px_4px_0px_#000]">
+        <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">
+          Anime Detail
+        </p>
 
-        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <h1 className="mt-3 text-2xl font-black text-white md:text-4xl">
+          {data.title}
+        </h1>
+      </header>
 
-          {data.episodeList.map((ep) => (
+      {/* TOP */}
+      <section className="grid gap-5 xl:grid-cols-[300px_1fr]">
+
+        {/* POSTER */}
+        <figure className="border border-zinc-800 bg-[#111114] shadow-[4px_4px_0px_#000] overflow-hidden">
+          <img
+            src={data.poster}
+            alt={data.title}
+            className="h-full w-full object-cover aspect-2/3"
+          />
+        </figure>
+
+        {/* DETAIL */}
+        <section className="border border-zinc-800 bg-[#111114] p-4 shadow-[4px_4px_0px_#000]">
+
+          <div className="grid gap-3 sm:grid-cols-2">
+
+            {[
+              ["Japanese", data.japanese],
+              ["Score", data.score],
+              ["Producer", data.producers],
+              ["Type", data.type],
+              ["Status", data.status],
+              ["Episodes", data.episodes],
+              ["Duration", data.duration],
+              ["Aired", data.aired],
+            ].map(([label, value], i) => (
+              <article
+                key={i}
+                className="border border-zinc-800 bg-[#18181b] p-3"
+              >
+                <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500">
+                  {label}
+                </p>
+                <h2 className="mt-2 text-sm font-bold text-zinc-100">
+                  {value || "-"}
+                </h2>
+              </article>
+            ))}
+
+          </div>
+
+          {/* STUDIOS */}
+          <div className="mt-4 border border-zinc-800 bg-[#18181b] p-3">
+            <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500">
+              Studios
+            </p>
+            <h2 className="mt-2 text-sm font-bold text-zinc-100">
+              {data.studios || "-"}
+            </h2>
+          </div>
+
+          {/* GENRE BUTTONS (🔥 EFFECT FIX HERE) */}
+          <div className="mt-5">
+            <h3 className="mb-3 text-xs font-black uppercase tracking-[0.25em] text-zinc-400">
+              Genres
+            </h3>
+
+            <div className="flex flex-wrap gap-2">
+
+              {data.genreList?.map((g) => (
+                <button
+                  key={g.genreId}
+                  onClick={() => navigate(`/genre/${g.genreId}`)}
+                  className="
+                    group relative overflow-hidden
+                    border border-zinc-700 bg-[#18181b]
+                    px-3 py-2 text-xs font-black uppercase
+                    tracking-[0.15em] text-zinc-200
+                    transition-all duration-200
+                    hover:border-zinc-400 hover:bg-[#202024]
+                  "
+                >
+
+                  {/* GRID SCAN */}
+                  <div className="
+                    pointer-events-none absolute inset-0 opacity-0
+                    group-hover:opacity-100
+                    bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)]
+                    bg-size-[10px_10px]
+                  " />
+
+                  {/* SWEEP LINE */}
+                  <div className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100">
+                    <div className="
+                      absolute left-0 top-[-120%] h-full w-full
+                      bg-linier-to-b from-transparent via-white/10 to-transparent
+                      animate-[scanMove_1.4s_linear_infinite]
+                    " />
+                  </div>
+
+                  {g.title}
+                </button>
+              ))}
+
+            </div>
+          </div>
+
+        </section>
+      </section>
+
+      {/* EPISODES (🔥 EFFECT FIX HERE) */}
+      <section className="border border-zinc-800 bg-[#111114] p-4 shadow-[4px_4px_0px_#000]">
+
+        <div className="mb-4 flex justify-between">
+          <h2 className="text-xl font-black text-white">Episodes</h2>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+
+          {data.episodeList?.map((ep) => (
             <button
               key={ep.episodeId}
               onClick={() => navigate(`/episode/${ep.episodeId}`)}
-              className={`
-                ${theme.Button}
-                font-extrabold
-                h-16
-                flex items-start justify-start
-                p-3
-                transition
-                menu-btn
-              `}
+              className="
+                group relative overflow-hidden
+                border border-zinc-800 bg-[#18181b]
+                p-3 text-left
+                transition-all duration-200
+                hover:border-zinc-500 hover:bg-[#202024]
+              "
             >
-              EP {ep.eps}
+
+              {/* GRID SCAN */}
+              <div className="
+                pointer-events-none absolute inset-0 opacity-0
+                group-hover:opacity-100
+                bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)]
+                bg-size-[10px_10px]
+              " />
+
+              {/* SWEEP LINE */}
+              <div className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100">
+                <div className="
+                  absolute left-0 top-[-120%] h-full w-full
+                  bg-linear-to-b from-transparent via-white/10 to-transparent
+                  animate-[scanMove_1.4s_linear_infinite]
+                " />
+              </div>
+
+              <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-500">
+                Episode
+              </p>
+
+              <h3 className="mt-2 text-lg font-black text-white">
+                EP {ep.eps}
+              </h3>
             </button>
           ))}
 
         </div>
-      </div>
+      </section>
 
-    </div>
+    </main>
   );
 }
 
